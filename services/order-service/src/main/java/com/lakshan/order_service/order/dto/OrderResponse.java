@@ -1,0 +1,16 @@
+package com.lakshan.order_service.order.dto;
+
+import java.math.BigDecimal;
+
+/**
+ * OrderResponse
+ */
+public record OrderResponse(
+    Integer id,
+    String reference,
+    BigDecimal amount,
+    PaymentMethod paymentMethod,
+    String customerId
+) {
+
+}
