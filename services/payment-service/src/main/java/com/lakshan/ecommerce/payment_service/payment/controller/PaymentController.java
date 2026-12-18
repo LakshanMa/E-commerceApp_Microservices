@@ -1,0 +1,25 @@
+package com.lakshan.ecommerce.payment_service.payment.controller;
+
+import com.lakshan.ecommerce.payment_service.payment.dto.PaymentRequest;
+import com.lakshan.ecommerce.payment_service.payment.service.PaymentService;
+
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+
+@RestController 
+@RequestMapping ("/api/v1/payment")
+@RequiredArgsConstructor 
+public class PaymentController {
+
+    private final PaymentService paymentService;
+
+    public ResponseEntity <Integer> createPayment (@RequestBody @Valid PaymentRequest paymentRequest) {
+        return ResponseEntity.ok(paymentService.createPayment(paymentRequest));
+    }
+
+}
