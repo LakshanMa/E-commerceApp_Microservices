@@ -9,6 +9,8 @@ import com.lakshan.order_service.exception.BusinessException;
 import com.lakshan.order_service.kafka.OrderConfirmation;
 import com.lakshan.order_service.kafka.OrderProducer;
 import com.lakshan.order_service.order.client.CustomerClient;
+import com.lakshan.order_service.order.client.PaymentClient;
+import com.lakshan.order_service.order.client.PaymentRequest;
 import com.lakshan.order_service.order.client.ProductClient;
 import com.lakshan.order_service.order.dto.OrderLineRequest;
 import com.lakshan.order_service.order.dto.OrderRequest;
@@ -30,6 +32,7 @@ public class OrderService {
     private final OrderMapper mapper;
     private final OrderLineService orderLineService;
     private final OrderProducer orderProducer;
+    private final PaymentClient paymentClient;
 
     public Integer createOrder(OrderRequest orderRequest) {
 
@@ -55,6 +58,15 @@ public class OrderService {
             );
         }
         //Start payment process
+
+        var paymentRequest = new PaymentRequest(
+            orderRequest.amount(),
+            orderRequest.paymentMethod(),
+            order.getId(),
+            order.getReference(),
+            customer
+        );
+        paymentClient.requestOrderPayment(paymentRequest);
 
         //Send the order confirmation --> notification microservice (kafka)
         orderProducer.sendOrderConfirmation(
