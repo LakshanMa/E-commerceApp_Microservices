@@ -3,7 +3,7 @@ server:
 spring:
   data:
     mongodb:
-      username: lakshan
+      username: postgres
       password: lakshan
       host: localhost
       port: 27017
@@ -18,7 +18,7 @@ spring:
       value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
       properties:
         spring.json.trusted.packages: '*'
-        spring.json.type.mapping:  orderConfirmation:com.lakshan.order_service.kafka.OrderConfirmation,paymentConfirmation:com.lakshan.ecommerce.payment_service.notification.PaymentNotificationRequest
+        spring.json.type.mapping:  orderConfirmation:com.lakshan.notification_service.kafka.order.OrderConfirmation,paymentConfirmation:com.lakshan.ecommerce.notification_service.kafka.payment.PaymentConfirmation
 
   mail:
     host: localhost
