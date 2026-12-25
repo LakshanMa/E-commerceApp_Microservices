@@ -64,7 +64,12 @@ public class OrderService {
             orderRequest.paymentMethod(),
             order.getId(),
             order.getReference(),
-            customer
+            new PaymentRequest.PaymentCustomer(
+                customer.id(),
+                customer.firstname(),
+                customer.lastname(),
+                customer.email()
+            )
         );
         paymentClient.requestOrderPayment(paymentRequest);
 

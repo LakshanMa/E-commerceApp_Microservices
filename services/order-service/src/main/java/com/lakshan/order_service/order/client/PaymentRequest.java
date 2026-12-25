@@ -13,7 +13,15 @@ public record PaymentRequest(
     PaymentMethod paymentMethod,
     Integer orderId,
     String orderReference,
-    CustomerResponse customerResponse
+    PaymentCustomer customer
 ) {
+
+    public record PaymentCustomer(
+        String id,
+        String firstName,
+        String lastName,
+        String email
+    ) {
+    }
 
 }

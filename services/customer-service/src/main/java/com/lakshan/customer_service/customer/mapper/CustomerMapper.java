@@ -42,7 +42,7 @@ public class CustomerMapper {
             return null;
         }
         return Address.builder()
-                .steeet(address.steeet())
+                .street(address.street())
                 .houseNumber(address.houseNumber())
                 .zipCode(address.zipCode())
                 .build();
@@ -52,6 +52,6 @@ public class CustomerMapper {
         if (address == null) {
             return null;
         }
-        return new AddressDto(address.getSteeet(), address.getHouseNumber(), address.getZipCode());
+        return new AddressDto(address.getStreet(), address.getHouseNumber(), address.getZipCode());
     }
 }

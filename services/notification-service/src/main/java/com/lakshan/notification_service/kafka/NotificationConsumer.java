@@ -31,7 +31,7 @@ public class NotificationConsumer {
         log.info("Consuming the message from payment-topic Topic:: {}", paymentConfirmation);
         notificationRepository.save(
             Notification.builder()
-                .type(PAYMENT_CONFIRMATION)
+                .notificationType(PAYMENT_CONFIRMATION)
                 .notificationDate(LocalDateTime.now())
                 .paymentConfirmation(paymentConfirmation)
                 .build()
@@ -49,11 +49,11 @@ public class NotificationConsumer {
     }
 
     @KafkaListener(topics = "order-topic")
-    public void consumeOrderSuccessNotification(OrderConfirmation orderConfirmation) {
+    public void consumeOrderSuccessNotification(OrderConfirmation orderConfirmation) throws MessagingException {
         log.info("Consuming the message from order-topic Topic:: {}", orderConfirmation);
         notificationRepository.save(
             Notification.builder()
-                .type(ORDER_CONFIRMATION)
+                .notificationType(ORDER_CONFIRMATION)
                 .notificationDate(LocalDateTime.now())
                 .orderConfirmation(orderConfirmation)
                 .build()
