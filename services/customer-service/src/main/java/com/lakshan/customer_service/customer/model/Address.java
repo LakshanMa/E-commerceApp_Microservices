@@ -16,7 +16,7 @@ import lombok.Setter;
 @Validated
 public class Address {
 
-    private String steeet;
+    private String street;
     private String houseNumber;
     private String zipCode;
 }
