@@ -7,8 +7,9 @@ public record PurchaseRequest(
 
     @NotNull (message = "Product is mandatory")
     Integer productId,
+    @NotNull (message = "Quantity is mandatory")
     @Positive (message = "Quantity should be positive")
-    double quantity
+    Integer quantity
 ) {
 
 }

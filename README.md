@@ -81,7 +81,7 @@ sequenceDiagram
     Order->>Product: POST /products/purchase (RestTemplate)
     Product->>Product: Check and deduct stock
     Product-->>Order: Purchased products
-    Order->>Order: Save order (PENDING) and order lines
+    Order->>Order: Calculate total, save order (PENDING) and lines
     Order->>Payment: POST /payments (OpenFeign)
     Payment->>Payment: Save payment
     Payment-)Kafka: payment-topic
@@ -123,6 +123,8 @@ sequenceDiagram
 | `CONFIRMED` | Payment completed |
 | `CANCELLED` | A step failed and the stock was released |
 | `COMPENSATION_FAILED` | A step failed and the stock could not be released; needs manual correction |
+
+An unknown customer, an unknown product or insufficient stock is rejected with a 400 and the reason, before any order is saved.
 
 Cancelled orders are kept as a record of the failed attempt. Once payment succeeds, a failure to publish the confirmation is logged and does not cancel the order.
 
@@ -318,7 +320,6 @@ Product `1` is part of the seed data. Use the ID returned when you created the c
 ```json
 {
   "reference": "ORDER-1001",
-  "amount": 99.99,
   "paymentMethod": "CREDIT_CARD",
   "customerId": "<customer-id>",
   "products": [
@@ -327,7 +328,24 @@ Product `1` is part of the seed data. Use the ID returned when you created the c
 }
 ```
 
-`paymentMethod` accepts `PAYPAL`, `CREDIT_CARD`, `DEBIT_CARD` or `CASH_ON_DELIVERY`.
+`paymentMethod` accepts `PAYPAL`, `CREDIT_CARD`, `DEBIT_CARD` or `CASH_ON_DELIVERY`. The order service calculates the total from the current product prices.
+
+</details>
+
+<details>
+<summary>Example: create a product</summary>
+
+Category `1` is part of the seed data. The response is the new product's ID.
+
+```json
+{
+  "name": "Compact keyboard",
+  "description": "Compact mechanical keyboard",
+  "availableQuantity": 10,
+  "price": 89.99,
+  "categoryId": 1
+}
+```
 
 </details>
 
@@ -445,12 +463,10 @@ The credentials in this repository are for local development only.
 
 ## Known limitations and roadmap
 
-- [ ] Fix product creation. `POST /api/v1/products` requires an ID, but a new ID returns a 500 and an existing ID overwrites that product.
-- [ ] Calculate the order total from product prices. The order service currently trusts the amount sent by the client.
-- [ ] Validate the product list in order and purchase requests, so that zero or negative quantities are rejected.
+- [ ] Add timeouts, retries and a circuit breaker for calls between services. If the customer or product service is down, placing an order returns a generic 500.
 - [ ] Give the order service its own client credentials. It forwards the caller's token today, so a token that expires partway through an order can block the stock release.
 - [ ] Make the saga durable. Compensation runs in memory, so a crash midway or a payment that succeeds after a timeout still needs manual correction.
 - [ ] Integrate a payment provider. The payment service only records payments today.
-- [ ] Add unit, integration and end-to-end tests. Only the order service has unit tests; the other services have a context-load test.
+- [ ] Add unit, integration and end-to-end tests. Only the order and product services have unit tests; the other services have a context-load test.
 - [ ] Containerize the services, import the Keycloak realm automatically, and move credentials out of the repository.
 - [ ] Use the same Spring Boot and Spring Cloud versions in every module.

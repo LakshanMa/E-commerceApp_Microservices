@@ -36,14 +36,14 @@ public class ProductController {
 
     @PostMapping("/purchase")
     public ResponseEntity<List<ProductPurchaseResponse>> purchaseProduct(
-        @RequestBody List<ProductPurchaseRequest> productPurchaseRequestList
+        @RequestBody List<@Valid ProductPurchaseRequest> productPurchaseRequestList
     ) {
         return ResponseEntity.ok(productService.purchaseProduct(productPurchaseRequestList));
     }
 
     @PostMapping("/release")
     public ResponseEntity<Void> releaseProduct(
-        @RequestBody List<ProductPurchaseRequest> productReleaseRequestList
+        @RequestBody List<@Valid ProductPurchaseRequest> productReleaseRequestList
     ) {
         productService.releaseProduct(productReleaseRequestList);
         return ResponseEntity.noContent().build();

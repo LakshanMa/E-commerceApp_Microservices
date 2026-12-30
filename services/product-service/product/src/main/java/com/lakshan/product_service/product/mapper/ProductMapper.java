@@ -13,7 +13,6 @@ public class ProductMapper {
 
     public Product toProduct(ProductRequest productRequest) {
         return Product.builder()
-            .id(productRequest.id())
             .name(productRequest.name())
             .description(productRequest.description())
             .availableQuantity(productRequest.availableQuantity())

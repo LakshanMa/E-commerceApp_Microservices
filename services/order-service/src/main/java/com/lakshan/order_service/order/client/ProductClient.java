@@ -10,8 +10,8 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
-import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
+import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestTemplate;
 
 import com.lakshan.order_service.exception.BusinessException;
@@ -34,19 +34,17 @@ public class ProductClient {
        
        HttpEntity<List<PurchaseRequest>> requestEntity = new HttpEntity<>(requestBody, headers);
        ParameterizedTypeReference<List<PurchaseResponse>> responseType = new ParameterizedTypeReference<>() {};
-       ResponseEntity<List<PurchaseResponse>> responseEntity = restTemplate.exchange(
-        productUrl + "/purchase",
-        POST,
-        requestEntity,
-        responseType
-       );
-        
-       if (responseEntity.getStatusCode().isError()) {
-            throw new BusinessException("Cannot purchase products:: " + responseEntity.getStatusCode());
+       try {
+            return restTemplate.exchange(
+                productUrl + "/purchase",
+                POST,
+                requestEntity,
+                responseType
+            ).getBody();
+        } catch (HttpClientErrorException.BadRequest e) {
+            // The product service rejected the purchase, for example because of insufficient stock
+            throw new BusinessException("Cannot create order:: " + e.getResponseBodyAsString());
         }
-        
-       return responseEntity.getBody();
-        
     }
 
     /**

@@ -18,18 +18,23 @@ import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import com.lakshan.order_service.exception.BusinessException;
 import com.lakshan.order_service.exception.PaymentFailedException;
+import com.lakshan.order_service.kafka.OrderConfirmation;
 import com.lakshan.order_service.kafka.OrderProducer;
 import com.lakshan.order_service.order.client.CustomerClient;
 import com.lakshan.order_service.order.client.PaymentClient;
+import com.lakshan.order_service.order.client.PaymentRequest;
 import com.lakshan.order_service.order.client.ProductClient;
 import com.lakshan.order_service.order.dto.CustomerResponse;
 import com.lakshan.order_service.order.dto.OrderRequest;
 import com.lakshan.order_service.order.dto.PaymentMethod;
 import com.lakshan.order_service.order.dto.PurchaseRequest;
+import com.lakshan.order_service.order.dto.PurchaseResponse;
 import com.lakshan.order_service.order.mapper.OrderMapper;
 import com.lakshan.order_service.order.model.Order;
 import com.lakshan.order_service.order.model.OrderStatus;
@@ -47,7 +52,7 @@ class OrderServiceTest {
 
     private final List<PurchaseRequest> products = List.of(new PurchaseRequest(1, 2), new PurchaseRequest(51, 1));
     private final OrderRequest request =
-        new OrderRequest("ORDER-1", BigDecimal.TEN, PaymentMethod.CREDIT_CARD, "customer-1", products);
+        new OrderRequest("ORDER-1", PaymentMethod.CREDIT_CARD, "customer-1", products);
     // Status at the time of each save, because the same Order instance is saved more than once
     private final List<OrderStatus> savedStatuses = new ArrayList<>();
     private OrderService orderService;
@@ -73,6 +78,23 @@ class OrderServiceTest {
         assertEquals(List.of(OrderStatus.PENDING, OrderStatus.CONFIRMED), savedStatuses);
         verify(orderProducer).sendOrderConfirmation(any());
         verify(productClient, never()).releaseProducts(any());
+    }
+
+    @Test
+    void calculatesTotalFromProductPrices() {
+        when(productClient.purchaseProducts(products)).thenReturn(List.of(
+            new PurchaseResponse(1, "Keyboard", "Compact", new BigDecimal("99.99"), 2),
+            new PurchaseResponse(51, "Mouse", "Wireless", new BigDecimal("19.50"), 1)));
+
+        orderService.createOrder(request);
+
+        var total = new BigDecimal("219.48");
+        var payment = ArgumentCaptor.forClass(PaymentRequest.class);
+        var confirmation = ArgumentCaptor.forClass(OrderConfirmation.class);
+        verify(paymentClient).requestOrderPayment(payment.capture());
+        verify(orderProducer).sendOrderConfirmation(confirmation.capture());
+        assertEquals(total, payment.getValue().amount());
+        assertEquals(total, confirmation.getValue().totalAmount());
     }
 
     @Test
@@ -116,6 +138,16 @@ class OrderServiceTest {
         assertThrows(PaymentFailedException.class, () -> orderService.createOrder(request));
 
         assertEquals(List.of(OrderStatus.PENDING, OrderStatus.COMPENSATION_FAILED), savedStatuses);
+    }
+
+    @Test
+    void rejectsUnknownCustomerBeforeTouchingStock() {
+        when(customerClient.findCustomerById("customer-1")).thenReturn(Optional.empty());
+
+        assertThrows(BusinessException.class, () -> orderService.createOrder(request));
+
+        verify(productClient, never()).purchaseProducts(any());
+        verify(orderRepository, never()).save(any());
     }
 
     @Test

@@ -1,17 +1,14 @@
 package com.lakshan.order_service.order.dto;
 
-import java.math.BigDecimal;
 import java.util.List;
 
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Positive;
 
 public record OrderRequest(
     String reference,
-    @Positive (message = "Order amount should be positive")
-    BigDecimal amount,
     @NotNull (message = "Payment method should be precised")
     PaymentMethod paymentMethod,
 
@@ -21,7 +18,7 @@ public record OrderRequest(
     String customerId,
 
     @NotEmpty (message = "You should purchase at least one product")
-    List<PurchaseRequest> products
+    List<@Valid PurchaseRequest> products
 
 ) {
 

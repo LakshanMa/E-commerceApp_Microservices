@@ -1,5 +1,7 @@
 package com.lakshan.order_service.order.mapper;
 
+import java.math.BigDecimal;
+
 import org.springframework.stereotype.Service;
 
 import com.lakshan.order_service.order.dto.OrderRequest;
@@ -11,12 +13,12 @@ import com.lakshan.order_service.order.model.OrderStatus;
 @Service
 public class OrderMapper {
 
-    public Order toOrder(OrderRequest request) {
+    public Order toOrder(OrderRequest request, BigDecimal totalAmount) {
         
         return Order.builder()
             .customerId(request.customerId())
             .reference(request.reference())
-            .totalAmount(request.amount())
+            .totalAmount(totalAmount)
             .paymentMethod(request.paymentMethod())
             .status(OrderStatus.PENDING)
             .build();

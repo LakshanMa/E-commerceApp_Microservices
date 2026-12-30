@@ -8,7 +8,8 @@ import org.springframework.web.bind.annotation.PathVariable;
 
 import com.lakshan.order_service.order.dto.CustomerResponse;
 
-@FeignClient (name = "customer-service", url = "${application.config.customer-url}")
+// dismiss404: an unknown customer comes back as an empty Optional instead of an exception
+@FeignClient (name = "customer-service", url = "${application.config.customer-url}", dismiss404 = true)
 public interface CustomerClient {
 
     @GetMapping ("/{customer-id}")

@@ -40,7 +40,7 @@ public class ProductService {
 
         var storedProducts = productRepository.findAllByIdInOrderById(productIds);
         if (productIds.size() != storedProducts.size()) {
-            throw new ProductPurchaseException("One or more products does not exits");
+            throw new ProductPurchaseException("One or more products do not exist");
         }
 
         var storedRequest = productPurchaseRequests

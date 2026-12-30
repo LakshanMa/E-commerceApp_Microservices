@@ -1,5 +1,7 @@
 package com.lakshan.order_service.order.service;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -58,7 +60,7 @@ public class OrderService {
         Order order = null;
         try {
             //Persist the order
-            order = this.orderRepository.save(mapper.toOrder(orderRequest));
+            order = this.orderRepository.save(mapper.toOrder(orderRequest, calculateTotal(purchasedProduct)));
 
             //Persist Order lines
             for (PurchaseRequest purchaseRequest: orderRequest.products()) {
@@ -83,14 +85,23 @@ public class OrderService {
         order.setStatus(OrderStatus.CONFIRMED);
         this.orderRepository.save(order);
 
-        publishConfirmation(orderRequest, customer, purchasedProduct);
+        publishConfirmation(orderRequest, order, customer, purchasedProduct);
         return order.getId();
 
     }
 
+    // Uses the prices returned by the product service, never an amount sent by the client
+    private BigDecimal calculateTotal(List<PurchaseResponse> purchasedProducts) {
+        return purchasedProducts
+            .stream()
+            .map(product -> product.price().multiply(BigDecimal.valueOf(product.quantity())))
+            .reduce(BigDecimal.ZERO, BigDecimal::add)
+            .setScale(2, RoundingMode.HALF_UP);
+    }
+
     private void requestPayment(OrderRequest orderRequest, Order order, CustomerResponse customer) {
         var paymentRequest = new PaymentRequest(
-            orderRequest.amount(),
+            order.getTotalAmount(),
             orderRequest.paymentMethod(),
             order.getId(),
             order.getReference(),
@@ -131,13 +142,13 @@ public class OrderService {
         }
     }
 
-    private void publishConfirmation(OrderRequest orderRequest, CustomerResponse customer, List<PurchaseResponse> purchasedProduct) {
+    private void publishConfirmation(OrderRequest orderRequest, Order order, CustomerResponse customer, List<PurchaseResponse> purchasedProduct) {
         try {
             //Send the order confirmation --> notification microservice (kafka)
             orderProducer.sendOrderConfirmation(
                 new OrderConfirmation(
                     orderRequest.reference(),
-                    orderRequest.amount(),
+                    order.getTotalAmount(),
                     orderRequest.paymentMethod(),
                     customer,
                     purchasedProduct

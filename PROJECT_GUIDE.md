@@ -17,8 +17,8 @@ There is no separate formal requirements document in the repository. The functio
    - Products and categories are stored in PostgreSQL.
    - Product purchase verifies product IDs and available quantities, then decreases inventory.
 3. **Order management**
-   - Accept an order with a customer ID, payment method, amount, reference, and one or more product/quantity entries.
-   - Verify the customer, request inventory purchase, persist the order and order lines, call the payment service, then publish an order confirmation.
+   - Accept an order with a customer ID, payment method, reference, and one or more product/quantity entries.
+   - Verify the customer, request inventory purchase, calculate the total from product prices, persist the order and order lines, call the payment service, then publish an order confirmation.
    - Retrieve orders individually or as a list.
 4. **Payment processing**
    - Accept a payment request, persist a payment record, and publish a payment confirmation.
@@ -146,7 +146,6 @@ Create an order:
 ```json
 {
   "reference": "ORDER-1001",
-  "amount": 129.98,
   "paymentMethod": "CREDIT_CARD",
   "customerId": "CUSTOMER_ID",
   "products": [
@@ -160,11 +159,10 @@ Create an order:
 
 Supported payment methods in the order/payment DTOs are `PAYPAL`, `CREDIT_CARD`, `DEBIT_CARD`, and `CASH_ON_DELIVERY`.
 
-Create a product (the current request DTO requires an ID as well as the other listed values):
+Create a product (the database generates the ID):
 
 ```json
 {
-  "id": 501,
   "name": "Example keyboard",
   "description": "Compact mechanical keyboard",
   "availableQuantity": 10,
@@ -210,7 +208,7 @@ Send JSON requests with `Content-Type: application/json`. Gateway requests addit
 - Build: Maven, with module-local Maven Wrapper scripts (`mvnw.cmd` on Windows).
 - Frameworks/libraries: Spring Boot, Spring MVC/WebFlux, Spring Cloud Config, Eureka, Gateway, OpenFeign, Spring Data JPA/MongoDB, Spring Kafka, Flyway, Jakarta Validation, Thymeleaf, Lombok, and PostgreSQL/MongoDB drivers.
 - Versions are currently not uniform across modules: Boot parent versions include 4.1.1, 4.1.2, 4.2.0, and 4.2.1; Spring Cloud BOM versions include 2025.1.3, 2025.1.4, 2026.0.0, and 2026.0.1. Align version families before a production release.
-- The repository has a basic Spring Boot context test in each service and unit tests in Order Service; these are not end-to-end or business-flow tests.
+- The repository has a basic Spring Boot context test in each service and unit tests in Order Service and Product Service; these are not end-to-end or business-flow tests.
 
 ## 8. Local development setup
 
@@ -292,11 +290,10 @@ These are visible in the current code/configuration and should be resolved or ve
 6. **SMTP development settings:** Confirm MailDev and the notification service agree on SMTP authentication and STARTTLS settings; MailDev commonly runs as an unauthenticated local SMTP sink.
 7. **Gateway authentication for service-to-service calls:** Order Service calls Customer, Product, and Payment through the gateway URLs and forwards the caller's bearer token (`BearerTokenRelay`). If that token expires partway through an order, later calls, including the stock release, are rejected. Use client credentials for Order Service if that matters. Direct service ports bypass gateway checks and should be network-restricted.
 8. **Security boundary:** Direct service ports are reachable locally. Production deployment should restrict network access and configure a real identity provider/client setup.
-9. **Automated coverage:** Apart from the unit tests in Order Service, existing tests are application-context smoke tests. Add focused API, persistence, messaging, and end-to-end tests for critical business behavior.
+9. **Automated coverage:** Apart from the unit tests in Order Service and Product Service, existing tests are application-context smoke tests. Add focused API, persistence, messaging, and end-to-end tests for critical business behavior.
 10. **Payment scope:** Payment Service currently records payment data and emits a notification; it does not perform a real card/PayPal transaction.
 11. **Deployment readiness:** Current local Compose configuration uses development images and fixed local ports. Pin image versions and externalize credentials for repeatable deployments.
-12. **Product creation:** `POST /api/v1/products` requires an ID, but the entity generates its own. An unused ID returns a 500, and an existing ID (including 501 in the example above, which is in the seed data) overwrites that product.
-13. **Order amount and quantities:** Order Service uses the amount sent by the client without checking product prices, and the constraints on items in the product list are not applied because the list elements are not validated.
+12. **Downstream outages:** Calls between services have no explicit timeouts, retries, or circuit breaker. An unknown customer or insufficient stock returns a 400 with the reason, but if Customer Service or Product Service is unavailable, creating an order returns a generic 500.
 
 ## 11. Suggested acceptance criteria
 
