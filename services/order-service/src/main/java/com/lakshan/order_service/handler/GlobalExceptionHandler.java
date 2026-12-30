@@ -1,5 +1,6 @@
 package com.lakshan.order_service.handler;
 
+import static org.springframework.http.HttpStatus.BAD_GATEWAY;
 import static org.springframework.http.HttpStatus.BAD_REQUEST;
 
 import java.util.HashMap;
@@ -10,6 +11,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 import com.lakshan.order_service.exception.BusinessException;
+import com.lakshan.order_service.exception.PaymentFailedException;
 
 import jakarta.persistence.EntityNotFoundException;
 
@@ -21,6 +23,14 @@ public class GlobalExceptionHandler {
         return ResponseEntity
             .status(BAD_REQUEST)
             .body(e.getMsg());
+
+    }
+
+    @ExceptionHandler (PaymentFailedException.class)
+    public ResponseEntity<String> handle(PaymentFailedException e) {
+        return ResponseEntity
+            .status(BAD_GATEWAY)
+            .body(e.getMessage());
 
     }
 

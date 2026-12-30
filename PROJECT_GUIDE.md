@@ -70,7 +70,7 @@ Order creation is a synchronous orchestration followed by asynchronous notificat
 5. Order Service publishes `order-topic`.
 6. Notification Service consumes both events, saves notification records, and sends the matching email.
 
-These operations span separate services and databases. The current flow does not implement a distributed transaction or a compensating action if a later step fails; a failed request can therefore leave earlier writes or stock changes in place.
+These operations span separate services and databases, so Order Service coordinates them as a saga. The order is saved as `PENDING` and becomes `CONFIRMED` after payment. If saving the order or taking the payment fails, Order Service calls `POST /api/v1/products/release` to return the stock and marks the order `CANCELLED`, or `COMPENSATION_FAILED` if the stock could not be released. A payment failure returns 502. Failure to publish the order confirmation is logged and does not cancel a paid order.
 
 ## 4. Services
 
@@ -117,10 +117,11 @@ The gateway is configured to use Spring Cloud Gateway's WebFlux property namespa
 | `GET` | `/api/v1/products` | Product | List products |
 | `GET` | `/api/v1/products/{product-id}` | Product | Fetch one product |
 | `POST` | `/api/v1/products/purchase` | Product | Decrease stock for a list of product/quantity requests |
+| `POST` | `/api/v1/products/release` | Product | Return stock for a list of product/quantity requests; returns no content |
 | `POST` | `/api/v1/orders` | Order | Create an order; response is order ID |
 | `GET` | `/api/v1/orders` | Order | List orders |
 | `GET` | `/api/v1/orders/{order-id}` | Order | Fetch one order |
-| `GET` | `/api/v1/order-lines` | Order | Intended to list lines for an order; see known gaps below |
+| `GET` | `/api/v1/order-lines/order/{order-id}` | Order | List the lines of an order |
 | `POST` | `/api/v1/payments` | Payment | Create payment; response is payment ID |
 
 ### Example requests
@@ -209,7 +210,7 @@ Send JSON requests with `Content-Type: application/json`. Gateway requests addit
 - Build: Maven, with module-local Maven Wrapper scripts (`mvnw.cmd` on Windows).
 - Frameworks/libraries: Spring Boot, Spring MVC/WebFlux, Spring Cloud Config, Eureka, Gateway, OpenFeign, Spring Data JPA/MongoDB, Spring Kafka, Flyway, Jakarta Validation, Thymeleaf, Lombok, and PostgreSQL/MongoDB drivers.
 - Versions are currently not uniform across modules: Boot parent versions include 4.1.1, 4.1.2, 4.2.0, and 4.2.1; Spring Cloud BOM versions include 2025.1.3, 2025.1.4, 2026.0.0, and 2026.0.1. Align version families before a production release.
-- The repository has a basic Spring Boot context test in each service; these are not end-to-end or business-flow tests.
+- The repository has a basic Spring Boot context test in each service and unit tests in Order Service; these are not end-to-end or business-flow tests.
 
 ## 8. Local development setup
 
@@ -285,17 +286,17 @@ These are visible in the current code/configuration and should be resolved or ve
 
 1. **Database account/database mismatch:** Compose initializes PostgreSQL with one username while Product, Order, and Payment configs name another. The service-specific database names also need provisioning. MongoDB root credentials and service settings must likewise stay synchronized.
 2. **JWT realm provisioning:** The gateway expects issuer `http://localhost:9098/realms/ecommerce`; Compose starts Keycloak in development mode but does not import or create that realm/client.
-3. **Order line endpoint:** `OrderLineController` maps `GET /api/v1/order-lines` but declares a required `order-id` path variable without including it in the route. The request contract needs to be corrected (for example, add `/{order-id}` or use a query parameter).
-4. **Customer existence route spelling:** The current endpoint is `/exits/{customer-id}`, not `/exists/{customer-id}`.
-5. **Customer name casing in order events:** Customer Service returns `firstname` and `lastname`; Order Service's customer response DTO uses `firstname`/`lastname`, while Notification Service's order event DTO expects `firstName`/`lastName`. The sample runtime log showed null names in the order event. Align the JSON names or map fields explicitly.
-6. **Order/payment consistency:** Order flow updates stock and persists order data before payment/event completion; failures can leave partial state. Add idempotency and a saga/compensation strategy if required.
-7. **Email failure visibility:** Email methods catch `MessagingException` and log a generic warning without preserving the exception details. Payment email is asynchronous, so SMTP errors may appear after the Kafka listener completes.
-8. **SMTP development settings:** Confirm MailDev and the notification service agree on SMTP authentication and STARTTLS settings; MailDev commonly runs as an unauthenticated local SMTP sink.
-9. **Gateway authentication for service-to-service calls:** Order Service calls Customer, Product, and Payment through the gateway URLs, but those Feign/REST clients do not attach a JWT. Since the gateway requires authentication for business routes, confirm this path works with the current security configuration; use service discovery/internal networking with a trusted service-auth strategy, or deliberately configure client credentials. Direct service ports bypass gateway checks and should be network-restricted.
-10. **Security boundary:** Direct service ports are reachable locally. Production deployment should restrict network access and configure a real identity provider/client setup.
-11. **Automated coverage:** Existing tests are application-context smoke tests. Add focused API, persistence, messaging, and end-to-end tests for critical business behavior.
-12. **Payment scope:** Payment Service currently records payment data and emits a notification; it does not perform a real card/PayPal transaction.
-13. **Deployment readiness:** Current local Compose configuration uses development images and fixed local ports. Pin image versions and externalize credentials for repeatable deployments.
+3. **Customer existence route spelling:** The current endpoint is `/exits/{customer-id}`, not `/exists/{customer-id}`.
+4. **Order/payment consistency:** Order Service compensates failed orders, but the saga state is held in memory. A crash midway leaves a `PENDING` order with its stock deducted, and a payment that completes after the caller timed out is not reversed. Add a durable saga or outbox, and idempotent requests, if required.
+5. **Email failure visibility:** Email methods catch `MessagingException` and log a generic warning without preserving the exception details. Payment email is asynchronous, so SMTP errors may appear after the Kafka listener completes.
+6. **SMTP development settings:** Confirm MailDev and the notification service agree on SMTP authentication and STARTTLS settings; MailDev commonly runs as an unauthenticated local SMTP sink.
+7. **Gateway authentication for service-to-service calls:** Order Service calls Customer, Product, and Payment through the gateway URLs and forwards the caller's bearer token (`BearerTokenRelay`). If that token expires partway through an order, later calls, including the stock release, are rejected. Use client credentials for Order Service if that matters. Direct service ports bypass gateway checks and should be network-restricted.
+8. **Security boundary:** Direct service ports are reachable locally. Production deployment should restrict network access and configure a real identity provider/client setup.
+9. **Automated coverage:** Apart from the unit tests in Order Service, existing tests are application-context smoke tests. Add focused API, persistence, messaging, and end-to-end tests for critical business behavior.
+10. **Payment scope:** Payment Service currently records payment data and emits a notification; it does not perform a real card/PayPal transaction.
+11. **Deployment readiness:** Current local Compose configuration uses development images and fixed local ports. Pin image versions and externalize credentials for repeatable deployments.
+12. **Product creation:** `POST /api/v1/products` requires an ID, but the entity generates its own. An unused ID returns a 500, and an existing ID (including 501 in the example above, which is in the seed data) overwrites that product.
+13. **Order amount and quantities:** Order Service uses the amount sent by the client without checking product prices, and the constraints on items in the product list are not applied because the list elements are not validated.
 
 ## 11. Suggested acceptance criteria
 

@@ -6,6 +6,7 @@ import com.lakshan.order_service.order.dto.OrderRequest;
 import com.lakshan.order_service.order.dto.OrderResponse;
 import com.lakshan.order_service.order.dto.PaymentMethod;
 import com.lakshan.order_service.order.model.Order;
+import com.lakshan.order_service.order.model.OrderStatus;
 
 @Service
 public class OrderMapper {
@@ -13,11 +14,11 @@ public class OrderMapper {
     public Order toOrder(OrderRequest request) {
         
         return Order.builder()
-            .id(request.id())
             .customerId(request.customerId())
             .reference(request.reference())
             .totalAmount(request.amount())
             .paymentMethod(request.paymentMethod())
+            .status(OrderStatus.PENDING)
             .build();
     }
 
@@ -27,7 +28,8 @@ public class OrderMapper {
             order.getReference(),
             order.getTotalAmount(),
             order.getPaymentMethod(),
-            order.getCustomerId()
+            order.getCustomerId(),
+            order.getStatus()
         );
     }
 }

@@ -9,7 +9,6 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 
 public record OrderRequest(
-    Integer id,
     String reference,
     @Positive (message = "Order amount should be positive")
     BigDecimal amount,

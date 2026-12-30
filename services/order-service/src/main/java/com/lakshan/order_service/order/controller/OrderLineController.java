@@ -20,7 +20,7 @@ public class OrderLineController {
 
     private final OrderLineService orderLineService;
 
-    @GetMapping 
+    @GetMapping ("/order/{order-id}")
     public ResponseEntity<List<OrderLineResponse>> findByOrderId(
         @PathVariable ("order-id") Integer orderId
 

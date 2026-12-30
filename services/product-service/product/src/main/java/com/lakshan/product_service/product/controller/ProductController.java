@@ -41,6 +41,14 @@ public class ProductController {
         return ResponseEntity.ok(productService.purchaseProduct(productPurchaseRequestList));
     }
 
+    @PostMapping("/release")
+    public ResponseEntity<Void> releaseProduct(
+        @RequestBody List<ProductPurchaseRequest> productReleaseRequestList
+    ) {
+        productService.releaseProduct(productReleaseRequestList);
+        return ResponseEntity.noContent().build();
+    }
+
     @GetMapping ("/{product-id}")
     public ResponseEntity<ProductResponse> findById(
         @PathVariable("product-id") Integer productId

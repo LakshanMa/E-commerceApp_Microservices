@@ -48,4 +48,11 @@ public class ProductClient {
        return responseEntity.getBody();
         
     }
+
+    /**
+     * Compensates {@link #purchaseProducts(List)} by returning the quantities to stock.
+     */
+    public void releaseProducts(List<PurchaseRequest> requestBody) {
+        restTemplate.postForEntity(productUrl + "/release", requestBody, Void.class);
+    }
 }

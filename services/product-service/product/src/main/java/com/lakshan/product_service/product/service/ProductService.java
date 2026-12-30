@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import com.lakshan.product_service.exception.ProductPurchaseException;
 import com.lakshan.product_service.product.dto.ProductPurchaseRequest;
@@ -30,6 +31,7 @@ public class ProductService {
         return productRepository.save(product).getId();
     }
 
+    @Transactional 
     public List<ProductPurchaseResponse> purchaseProduct(List<ProductPurchaseRequest> productPurchaseRequests) {
     var productIds = productPurchaseRequests
         .stream()
@@ -59,6 +61,22 @@ public class ProductService {
             purchasedProducts.add(productMapper.toProductPurchaseResponse(product, prodcutRequest.quantity()));
         }
         return purchasedProducts;
+    }
+
+    /**
+     * Returns purchased quantities to stock when an order could not be completed.
+     */
+    @Transactional 
+    public void releaseProduct(List<ProductPurchaseRequest> productReleaseRequests) {
+        // Same order as the purchase lock, so the two cannot deadlock
+        productReleaseRequests
+            .stream()
+            .sorted(Comparator.comparing(ProductPurchaseRequest::productId))
+            .forEach(request -> {
+                if (productRepository.increaseStock(request.productId(), request.quantity()) == 0) {
+                    throw new ProductPurchaseException("Cannot release stock, no product with id ::" + request.productId());
+                }
+            });
     }
 
     public ProductResponse findById(Integer productId) {

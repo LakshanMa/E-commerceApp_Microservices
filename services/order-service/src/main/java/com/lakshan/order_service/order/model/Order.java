@@ -44,6 +44,9 @@ public class Order {
     private PaymentMethod paymentMethod;
     private String customerId;
 
+    @Enumerated (EnumType.STRING)
+    private OrderStatus status;
+
     @OneToMany (mappedBy = "order")
     private List<OrderLine> orderLines;
 

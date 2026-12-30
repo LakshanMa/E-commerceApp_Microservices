@@ -1,6 +1,7 @@
 package com.lakshan.ecommerce.payment_service.payment.service;
 
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import com.lakshan.ecommerce.payment_service.notification.NotificationProducer;
 import com.lakshan.ecommerce.payment_service.notification.PaymentNotificationRequest;
@@ -18,6 +19,8 @@ public class PaymentService {
     private final PaymentMapper paymentMapper;
     private final NotificationProducer notificationProducer;
 
+    // Rolls the payment back if publishing fails, because the caller then cancels the order
+    @Transactional 
     public Integer createPayment(PaymentRequest paymentRequest) {
        var payment = paymentRepository.save(paymentMapper.toPayment(paymentRequest));
 
